@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Задачи</title>
+
+<!-- CSP: разрешаем ресурсы только с этой же страницы, запрещаем object/embed -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; 
+	  style-src 'self' 'unsafe-inline'; object-src 'none';">
+
+<style>
+  body{
+    font-family: sans-serif;
+    max-width: 480px;
+    margin: 20px auto;
+    padding: 0 16px;
+    background: #f5f5f5;
+  }
+  h1{ font-size: 20px; }
+  #row{ display:flex; gap:6px; margin-bottom:12px; }
+  #input{ flex:1; padding:8px; }
+  button{ padding:8px 12px; cursor:pointer; }
+  #controls{ margin-bottom:12px; }
+  li{
+    display:flex; align-items:center; gap:8px;
+    background:#fff; padding:8px; margin-bottom:6px;
+    list-style:none; border-radius:6px;
+  }
+  li.done span{ text-decoration:line-through; color:#888; }
+  li span{ flex:1; word-break:break-word; }
+  @media(max-width:400px){ #row{ flex-direction:column; } }
+</style>
+</head>
+
+<body>
+<h1>Мои задачи</h1>
+<div id="row">
+  <input id="input" type="text" maxlength="200" placeholder="Новая задача">
+  <button id="addBtn">Добавить</button>
+</div>
+<div id="controls">
+  <select id="filter">
+    <option value="all">Все</option>
+    <option value="active">Активные</option>
+    <option value="done">Выполненные</option>
+  </select>
+  <select id="sort">
+    <option value="new">Сначала новые</option>
+    <option value="alpha">По алфавиту</option>
+  </select>
+</div>
+<ul id="list"></ul>
+
+<script>
+  // --- хранилище ---
+  var tasks = JSON.parse(localStorage.getItem("tasks") || "[]");
+
+  function save(){
+    localStorage.setItem("tasks", JSON.stringify(tasks));
+  }
+
+  // --- рендер (защита от XSS: textContent, НЕ innerHTML) ---
+  function render(){
+    var filter = document.getElementById("filter").value;
+    var sort = document.getElementById("sort").value;
+
+    var visible = tasks.filter(function(t){
+      if(filter === "active") return !t.done;
+      if(filter === "done") return t.done;
+      return true;
+    });
+
+    if(sort === "alpha"){
+      visible.sort(function(a,b){ return a.text.localeCompare(b.text); });
+    }else{
+      visible.sort(function(a,b){ return b.id - a.id; });
+    }
+
+    var list = document.getElementById("list");
+    list.innerHTML = "";
+
+    visible.forEach(function(t){
+      var li = document.createElement("li");
+      if(t.done) li.className = "done";
+
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = t.done;
+      cb.onclick = function(){
+        t.done = !t.done;
+        save();
+        render();
+      };
+
+      var span = document.createElement("span");
+      span.textContent = t.text; // textContent = защита от XSS
+
+      var del = document.createElement("button");
+      del.textContent = "✕";
+      del.onclick = function(){
+        tasks = tasks.filter(function(x){ return x.id !== t.id; });
+        save();
+        render();
+      };
+
+      li.appendChild(cb);
+      li.appendChild(span);
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+  }
+
+  // --- добавление ---
+  document.getElementById("addBtn").onclick = function(){
+    var input = document.getElementById("input");
+    var text = input.value.trim().slice(0, 200);
+    if(!text) return;
+
+    tasks.push({ id: Date.now(), text: text, done: false });
+    save();
+    render();
+    input.value = "";
+  };
+
+  document.getElementById("input").addEventListener("keydown", function(e){
+    if(e.key === "Enter") document.getElementById("addBtn").click();
+  });
+
+  document.getElementById("filter").onchange = render;
+  document.getElementById("sort").onchange = render;
+
+  render();
+</script>
+</body>
+</html>
